@@ -1,0 +1,24 @@
+cd ~/api_transportes
+
+# El despliegue usa .env.prod.example como plantilla:
+#   cp .env.prod.example .env
+#   nano .env
+#   SERVER_PORT=8084
+#   DB_HOST=endpoint del RDS de AWS
+#   DB_USER / DB_PASSWORD = credenciales del RDS
+#   USUARIOS_URL, INVENTARIO_URL, COMPRAS_URL = IPs publicas de las otras EC2
+
+bash -n deploy.sh
+./deploy.sh --check            # solo valida, no modifica nada
+./deploy.sh --dry-run          # muestra lo que haría
+./deploy.sh feature/StartUp-Info-Request-Logs   # despliega de verdad (o master)
+
+# Comandos útiles después del deploy:
+sudo docker compose --env-file .env -f docker-compose.prod.yml logs -f api-transporte-prod
+sudo docker compose --env-file .env -f docker-compose.prod.yml ps
+sudo docker compose --env-file .env -f docker-compose.prod.yml restart api-transporte-prod
+
+# Healthcheck manual:
+curl -i http://localhost:8084/api/EmpresaTransporteApi/
+
+# En EC2 con network_mode no host, "localhost" es la propia instancia.

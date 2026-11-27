@@ -1,3 +1,9 @@
+# ============================================================
+# docker-compose.yml - Despliegue LOCAL de api_transportes
+# La BD es el MySQL del propio compose (no el RDS de AWS).
+# Las URLs de los otros microservicios y el resto de valores se leen de .env.
+# ============================================================
+
 services:
   api-transporte:
     build:
@@ -8,18 +14,25 @@ services:
     depends_on:
       mysql-db:
         condition: service_healthy
+
+    # Mismo tope de RAM que en producción (t3.micro = 1 GB): 768 MiB para el
+    # contenedor; la JVM usa ~576 MiB de heap (ver JAVA_TOOL_OPTIONS).
+    mem_limit: 768m
+
     env_file:
       - .env
-    # Sobrescribe el .env para que el contenedor use la BD local de este compose
-    # (el .env apunta al RDS de AWS con usuario admin) y escuche en el puerto publicado.
+    # Sobrescribe el .env (que apunta al RDS con usuario admin) para usar
+    # el MySQL local de este compose y escuchar en el puerto publicado.
     environment:
       SERVER_PORT: 8084
       DB_HOST: mysql-db
       DB_PORT: 3306
+      DB_NAME: transporte_db
       DB_USER: root
       DB_PASSWORD: hola123
-    # Si falla, reintenta como maximo 3 veces: evita el bucle infinito de reinicios.
+    # Si falla, reintenta como máximo 3 veces: evita el bucle infinito.
     restart: "on-failure:3"
+
   mysql-db:
     image: mysql:8.0
     container_name: api-transporte-local
@@ -33,7 +46,7 @@ services:
       - db_data_local:/var/lib/mysql
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
-      # Se usa 127.0.0.1 (TCP) para no marcar "healthy" durante la inicializacion
+      # 127.0.0.1 fuerza TCP: evita marcar "healthy" durante la inicialización
       # temporal de MySQL, que corre solo por socket.
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-phola123"]
       interval: 10s
